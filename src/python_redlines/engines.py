@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Union, Tuple, Optional
 
 from .__about__ import __version__
+from security import safe_command
 
 
 class XmlPowerToolsEngine(object):
@@ -74,7 +75,7 @@ class XmlPowerToolsEngine(object):
             command = [self.extracted_binaries_path, author_tag, original_path, modified_path, target_path]
 
             # Capture stdout and stderr
-            result = subprocess.run(command, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            result = safe_command.run(subprocess.run, command, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
             stdout_output = result.stdout if isinstance(result.stdout, str) and len(result.stdout) > 0 else None
             stderr_output = result.stderr if isinstance(result.stderr, str) and len(result.stderr) > 0 else None

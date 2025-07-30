@@ -3,6 +3,7 @@ import os
 import tarfile
 import zipfile
 import sys
+from security import safe_command
 
 
 def get_version():
@@ -19,7 +20,7 @@ def run_command(command):
     """
     Runs a shell command and prints its output.
     """
-    process = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    process = safe_command.run(subprocess.Popen, command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     for line in process.stdout:
         print(line.decode().strip())
 
