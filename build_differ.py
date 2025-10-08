@@ -21,28 +21,38 @@ def run_command(command):
     process = subprocess.Popen(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     for line in process.stdout:
         print(line.decode().strip())
+    process.communicate()
+    if process.returncode != 0:
+        raise subprocess.CalledProcessError(process.returncode, command)
 
 
-def compress_files(source_dir, target_file):
+def compress_files(source_dir, target_file, arcname=None):
     """
     Compresses files in the specified directory into a tar.gz or zip file.
     """
+    if not arcname:
+        arcname = os.path.basename(source_dir)
+
+    print(f"Compressing {source_dir} to {target_file} with arcname {arcname}")
+
     if target_file.endswith('.tar.gz'):
         with tarfile.open(target_file, "w:gz") as tar:
-            tar.add(source_dir, arcname=os.path.basename(source_dir))
+            tar.add(source_dir, arcname=arcname)
     elif target_file.endswith('.zip'):
         with zipfile.ZipFile(target_file, 'w', zipfile.ZIP_DEFLATED) as zipf:
             for root, dirs, files in os.walk(source_dir):
                 for file in files:
-                    zipf.write(os.path.join(root, file),
-                               os.path.relpath(os.path.join(root, file),
-                                               os.path.join(source_dir, '..')))
+                    file_path = os.path.join(root, file)
+                    zip_path = os.path.join(arcname, os.path.relpath(file_path, source_dir))
+                    zipf.write(file_path, zip_path)
 
 
 def cleanup_old_builds(dist_dir, current_version):
     """
     Deletes any build files ending in .zip or .tar.gz in the dist_dir with a different version tag.
     """
+    if not os.path.exists(dist_dir):
+        return
     for file in os.listdir(dist_dir):
         if not file.endswith((f'{current_version}.zip', f'{current_version}.tar.gz', '.gitignore')):
             file_path = os.path.join(dist_dir, file)
@@ -55,50 +65,44 @@ def main():
     print(f"Version: {version}")
 
     dist_dir = "./src/python_redlines/dist/"
+    if not os.path.exists(dist_dir):
+        os.makedirs(dist_dir)
 
-    # Build for Linux x64
-    print("Building for Linux x64...")
-    run_command('dotnet publish ./csproj -c Release -r linux-x64 --self-contained')
+    platforms = {
+        "linux-x64": "tar.gz",
+        "linux-arm64": "tar.gz",
+        "win-x64": "zip",
+        "win-arm64": "zip",
+        "osx-x64": "tar.gz",
+        "osx-arm64": "tar.gz",
+    }
 
-    # Build for Linux ARM64
-    print("Building for Linux ARM64...")
-    run_command('dotnet publish ./csproj -c Release -r linux-arm64 --self-contained')
+    for platform, ext in platforms.items():
+        print(f"Building for {platform}...")
+        try:
+            run_command(f'dotnet publish ./csproj -c Release -r {platform} --self-contained')
 
-    # Build for Windows x64
-    print("Building for Windows x64...")
-    run_command('dotnet publish ./csproj -c Release -r win-x64 --self-contained')
+            build_dir = f'./csproj/bin/Release/net8.0/{platform}/publish'
 
-    # Build for Windows ARM64
-    print("Building for Windows ARM64...")
-    run_command('dotnet publish ./csproj -c Release -r win-arm64 --self-contained')
+            # The name of the archive file should match what engines.py expects
+            dist_filename = f"{platform}-{version}.{ext}"
+            if platform.startswith('win-'):
+                 dist_filename = f"win-{platform.split('-')[1]}-{version}.{ext}"
+            elif platform.startswith('osx-'):
+                 dist_filename = f"osx-{platform.split('-')[1]}-{version}.{ext}"
 
-    # Build for macOS x64
-    print("Building for macOS x64...")
-    run_command('dotnet publish ./csproj -c Release -r osx-x64 --self-contained')
+            # The directory name inside the archive should match what engines.py expects
+            arcname = platform
+            if platform.startswith('win-'):
+                arcname = 'win-' + platform.split('-')[1]
+            elif platform.startswith('osx-'):
+                arcname = 'osx-' + platform.split('-')[1]
 
-    # Build for macOS ARM64
-    print("Building for macOS ARM64...")
-    run_command('dotnet publish ./csproj -c Release -r osx-arm64 --self-contained')
-
-    # Compress the Linux x64 build
-    linux_x64_build_dir = './csproj/bin/Release/net8.0/linux-x64'
-    compress_files(linux_x64_build_dir, f"{dist_dir}/linux-x64-{version}.tar.gz")
-
-    # Compress the Linux ARM64 build
-    linux_arm64_build_dir = './csproj/bin/Release/net8.0/linux-arm64'
-    compress_files(linux_arm64_build_dir, f"{dist_dir}/linux-arm64-{version}.tar.gz")
-
-    # Compress the Windows x64 build
-    windows_build_dir = './csproj/bin/Release/net8.0/win-x64'
-    compress_files(windows_build_dir, f"{dist_dir}/win-x64-{version}.zip")
-
-    # Compress the macOS x64 build
-    macos_x64_build_dir = './csproj/bin/Release/net8.0/osx-x64'
-    compress_files(macos_x64_build_dir, f"{dist_dir}/osx-x64-{version}.tar.gz")
-
-    # Compress the macOS ARM64 build
-    macos_arm64_build_dir = './csproj/bin/Release/net8.0/osx-arm64'
-    compress_files(macos_arm64_build_dir, f"{dist_dir}/osx-arm64-{version}.tar.gz")
+            compress_files(build_dir, f"{dist_dir}/{dist_filename}", arcname=arcname)
+        except (subprocess.CalledProcessError, FileNotFoundError) as e:
+            print(f"Failed to build for {platform}: {e}")
+            # Continue to next platform
+            continue
 
     cleanup_old_builds(dist_dir, version)
 
