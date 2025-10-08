@@ -78,23 +78,18 @@ dotnet publish -c Release -r linux-x64 --self-contained
 dotnet publish -c Release -r win-x64 --self-contained
 ```
 
-3. Archive and package binaries into `./dist/`:
+3. Build a binary for MacOS:
+
+```bash
+dotnet publish -c Release -r osx-x64 --self-contained
+```
+
+4. Archive and package binaries into `./dist/`:
 
 
 ## Running Tests
 
 To ensure everything is set up correctly and working as expected, run the tests included in the `tests/` directory.
-
-### Step 1: Navigate to the Test Directory
-
-Change to the `tests/` directory in your project:
-
-```bash
-cd path/to/tests
-```
-
-### Step 2: Run the Tests
-
 Execute the tests using pytest:
 
 ```bash

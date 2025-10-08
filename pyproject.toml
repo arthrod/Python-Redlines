@@ -10,6 +10,15 @@ artifacts = [
   "*.zip",
   "*.tar.gz",
 ]
+[tool.hatch.build.targets.sdist]
+include = [
+  "python_redlines/dist",
+  "python_redlines/bin",
+]
+
+# Build hook to build the binaries for distribution...
+[tool.hatch.build.hooks.custom]
+path = "hatch_run_build_hook.py"
 
 [project]
 name = "python-redlines"
@@ -50,9 +59,15 @@ path = "src/python_redlines/__about__.py"
 dependencies = [
   "coverage[toml]>=6.5",
   "pytest",
+  "pytest-asyncio",
+  "httpx",
+  "python-multipart",
+  "fastapi",
+  "python-dotenv"
 ]
+env-vars = { PYTHONPATH = "{root}/src", PATH = "/home/jules/.dotnet:{env:PATH}" }
 [tool.hatch.envs.default.scripts]
-test = "pytest {args:tests}"
+test = "python -m pytest {args:tests}"
 test-cov = "coverage run -m pytest {args:tests}"
 cov-report = [
   "- coverage combine",
@@ -73,6 +88,16 @@ dependencies = [
 ]
 [tool.hatch.envs.types.scripts]
 check = "mypy --install-types --non-interactive {args:src/python_redlines tests}"
+
+[tool.hatch.envs.api]
+dependencies = [
+  "fastapi",
+  "uvicorn[standard]",
+  "python-multipart",
+  "python-dotenv"
+]
+[tool.hatch.envs.api.scripts]
+start = "uvicorn python_redlines.api:app --host 0.0.0.0 --port 8000"
 
 [tool.coverage.run]
 source_pkgs = ["python_redlines", "tests"]
