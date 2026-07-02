@@ -30,30 +30,39 @@ class XmlPowerToolsEngine(object):
 
         if os_name == 'linux':
             zip_name = f"linux-{arch}-{__version__}.tar.gz"
-            binary_name = 'linux-x64/redlines'
+            binary_name = 'linux-x64/publish/redlines'
             zip_path = os.path.join(binaries_path, zip_name)
-            if not os.path.exists(zip_path):
+            extracted_path = os.path.join(target_path, binary_name)
+            if not os.path.exists(extracted_path) and os.path.exists(zip_path):
                 with tarfile.open(zip_path, 'r:gz') as tar_ref:
                     tar_ref.extractall(target_path)
 
         elif os_name == 'windows':
             zip_name = f"win-{arch}-{__version__}.zip"
-            binary_name = 'win-x64/redlines.exe'
+            binary_name = 'win-x64/publish/redlines.exe'
             zip_path = os.path.join(binaries_path, zip_name)
-            if not os.path.exists(zip_path):
+            extracted_path = os.path.join(target_path, binary_name)
+            if not os.path.exists(extracted_path) and os.path.exists(zip_path):
                 with zipfile.ZipFile(zip_path, 'r') as zip_ref:
                     zip_ref.extractall(target_path)
 
         elif os_name == 'darwin':
             zip_name = f"osx-{arch}-{__version__}.tar.gz"
-            binary_name = 'osx-x64/redlines'
+            binary_name = 'osx-x64/publish/redlines'
             zip_path = os.path.join(binaries_path, zip_name)
-            if not os.path.exists(zip_path):
+            extracted_path = os.path.join(target_path, binary_name)
+            if not os.path.exists(extracted_path) and os.path.exists(zip_path):
                 with tarfile.open(zip_path, 'r:gz') as tar_ref:
                     tar_ref.extractall(target_path)
 
         else:
             raise EnvironmentError("Unsupported OS")
+
+        # Make sure the binary is executable on Unix-like systems
+        if os_name in ['linux', 'darwin']:
+            extracted_path = os.path.join(target_path, binary_name)
+            if os.path.exists(extracted_path):
+                os.chmod(extracted_path, 0o755)
 
         return os.path.join(target_path, binary_name)
 
@@ -66,7 +75,7 @@ class XmlPowerToolsEngine(object):
         temp_files = []
         try:
 
-            target_path = tempfile.NamedTemporaryFile(delete=False).name
+            target_path = tempfile.NamedTemporaryFile(delete=False, suffix='.docx').name
             original_path = self._write_to_temp_file(original) if isinstance(original, bytes) else original
             modified_path = self._write_to_temp_file(modified) if isinstance(modified, bytes) else modified
             temp_files.extend([target_path, original_path, modified_path])
@@ -89,7 +98,8 @@ class XmlPowerToolsEngine(object):
     def _cleanup_temp_files(self, temp_files):
         for file_path in temp_files:
             try:
-                os.remove(file_path)
+                if isinstance(file_path, (str, Path)) and os.path.exists(file_path):
+                    os.remove(file_path)
             except OSError as e:
                 print(f"Error deleting temp file {file_path}: {e}")
 
@@ -97,7 +107,7 @@ class XmlPowerToolsEngine(object):
         """
         Writes bytes data to a temporary file and returns the file path.
         """
-        temp_file = tempfile.NamedTemporaryFile(delete=False)
+        temp_file = tempfile.NamedTemporaryFile(delete=False, suffix='.docx')
         temp_file.write(data)
         temp_file.close()
         return temp_file.name
